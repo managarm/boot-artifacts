@@ -127,7 +127,7 @@ class FitImage:
 
     def execute(self, *, profile, sysroot, out):
         dest_abs = os.path.join(out, self.dest)
-        prekernel_abs = os.path.join(sysroot, "usr/managarm/bin/eir-virt.bin")
+        prekernel_abs = os.path.join(sysroot, self.prekernel)
         dtb_abs = os.path.join(sysroot, self.dtb)
 
         os.makedirs(os.path.dirname(dest_abs), exist_ok=True)
@@ -241,7 +241,7 @@ profiles["bpi-f3"] = Profile(
     tftp=[
         FitImage(
             "bpi-f3.itb",
-            prekernel="usr/managarm/bin/eir-virt.bin",
+            prekernel="usr/managarm/bin/eir-linux.bin",
             dtb="usr/managarm/devicetree/k1-x_deb1.dtb",
             load_address=0x11000000,
         ),
