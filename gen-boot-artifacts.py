@@ -20,6 +20,7 @@ uart_2ndstage=1
 # enable_jtag_gpio=1
 
 initramfs initrd.cpio followkernel
+dtoverlay=disable-bt
 """
 
 
@@ -77,10 +78,13 @@ def gen_initrd(out, *, triple, sysroot):
 
 
 class Copy:
-    def __init__(self, src, subdir=None):
+    def __init__(self, src, *, rename=None, subdir=None):
         self.src = src
 
-        file = os.path.basename(self.src)
+        if rename:
+            file = rename
+        else:
+            file = os.path.basename(self.src)
         if subdir is not None:
             self.dest = os.path.join(subdir, file)
         else:
@@ -224,9 +228,9 @@ profiles["raspi4"] = Profile(
     "raspi4",
     arch="aarch64",
     tftp=[
-        Copy("usr/managarm/bin/kernel8.img"),
+        Copy("usr/managarm/bin/eir-linux.bin", rename="kernel8.img"),
         Copy("usr/managarm/devicetree/bcm2711-rpi-4-b.dtb"),
-        Copy("usr/managarm/devicetree/overlays/highperi.dtbo", subdir="overlays"),
+        Copy("usr/managarm/devicetree/overlays/disable-bt.dtbo", subdir="overlays"),
         Copy("usr/lib/raspi-firmware/start4.elf"),
         Copy("usr/lib/raspi-firmware/fixup4.dat"),
         GenInitrd("initrd.cpio"),
