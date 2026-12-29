@@ -90,7 +90,7 @@ class Copy:
         else:
             self.dest = file
 
-    def execute(self, *, profile, sysroot, out):
+    def execute(self, *, profile, sysroot, out, dtb_override):
         print(f"COPY {self.src} -> {self.dest}")
         src_abs = os.path.join(sysroot, self.src)
         dest_abs = os.path.join(out, self.dest)
@@ -103,7 +103,7 @@ class CopyData:
         self.dest = dest
         self.data = data
 
-    def execute(self, *, profile, sysroot, out):
+    def execute(self, *, profile, sysroot, out, dtb_override):
         print(f"COPY_DATA {self.dest}")
         dest_abs = os.path.join(out, self.dest)
         with open(dest_abs, "w") as f:
@@ -114,7 +114,7 @@ class GenInitrd:
     def __init__(self, dest):
         self.dest = dest
 
-    def execute(self, *, profile, sysroot, out):
+    def execute(self, *, profile, sysroot, out, dtb_override):
         print(f"GEN_INITRD {self.dest}")
         dest_abs = os.path.join(out, self.dest)
 
@@ -129,10 +129,10 @@ class FitImage:
         self.dtb = dtb
         self.load_address = load_address
 
-    def execute(self, *, profile, sysroot, out):
+    def execute(self, *, profile, sysroot, out, dtb_override):
         dest_abs = os.path.join(out, self.dest)
         prekernel_abs = os.path.join(sysroot, self.prekernel)
-        dtb_abs = os.path.join(sysroot, self.dtb)
+        dtb_abs = dtb_override or os.path.join(sysroot, self.dtb)
 
         os.makedirs(os.path.dirname(dest_abs), exist_ok=True)
 
@@ -259,14 +259,18 @@ profiles["bpi-f3"] = Profile(
 
 
 def gen_tftp(args):
+    profile = profiles[args.profile]
+    if args.dtb and not any(isinstance(action, FitImage) for action in profile.tftp):
+        raise RuntimeError(f"Profile {profile.name} does not support --dtb")
+
     os.makedirs(args.out, exist_ok=True)
 
-    profile = profiles[args.profile]
     for action in profile.tftp:
         action.execute(
             profile=profile,
             sysroot=args.sysroot,
             out=args.out,
+            dtb_override=args.dtb,
         )
 
 
@@ -292,7 +296,9 @@ def main():
     tftp_parser = sp.add_parser(
         "tftp", help="Generate contents of tftp directory suitable for network boot"
     )
-    tftp_parser  # Suppress unused variable.
+    tftp_parser.add_argument(
+        "--dtb", type=str, help="Use this DTB instead of the one from the sysroot"
+    )
 
     # Run the specified subcommand.
     args = parser.parse_args()
