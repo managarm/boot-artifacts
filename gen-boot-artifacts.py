@@ -53,7 +53,7 @@ class DtsBuilder:
             cell_values = [f"{c:#x}" for c in cells]
         else:
             cell_values = [str(c) for c in cells]
-        self._write_line(name + " = <" + ", ".join(cell_values) + ">;")
+        self._write_line(name + " = <" + " ".join(cell_values) + ">;")
 
     def string_prop(self, name, value):
         self._write_line(name + ' = "' + value.translate(DTS_TRANS) + '";')
