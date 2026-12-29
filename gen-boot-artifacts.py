@@ -53,7 +53,7 @@ class DtsBuilder:
             cell_values = [f"{c:#x}" for c in cells]
         else:
             cell_values = [str(c) for c in cells]
-        self._write_line(name + " = <" + ", ".join(cell_values) + ">;")
+        self._write_line(name + " = <" + " ".join(cell_values) + ">;")
 
     def string_prop(self, name, value):
         self._write_line(name + ' = "' + value.translate(DTS_TRANS) + '";')
@@ -90,7 +90,7 @@ class Copy:
         else:
             self.dest = file
 
-    def execute(self, *, profile, sysroot, out):
+    def execute(self, *, profile, sysroot, out, dtb_override):
         print(f"COPY {self.src} -> {self.dest}")
         src_abs = os.path.join(sysroot, self.src)
         dest_abs = os.path.join(out, self.dest)
@@ -103,7 +103,7 @@ class CopyData:
         self.dest = dest
         self.data = data
 
-    def execute(self, *, profile, sysroot, out):
+    def execute(self, *, profile, sysroot, out, dtb_override):
         print(f"COPY_DATA {self.dest}")
         dest_abs = os.path.join(out, self.dest)
         with open(dest_abs, "w") as f:
@@ -114,7 +114,7 @@ class GenInitrd:
     def __init__(self, dest):
         self.dest = dest
 
-    def execute(self, *, profile, sysroot, out):
+    def execute(self, *, profile, sysroot, out, dtb_override):
         print(f"GEN_INITRD {self.dest}")
         dest_abs = os.path.join(out, self.dest)
 
@@ -129,10 +129,10 @@ class FitImage:
         self.dtb = dtb
         self.load_address = load_address
 
-    def execute(self, *, profile, sysroot, out):
+    def execute(self, *, profile, sysroot, out, dtb_override):
         dest_abs = os.path.join(out, self.dest)
         prekernel_abs = os.path.join(sysroot, self.prekernel)
-        dtb_abs = os.path.join(sysroot, self.dtb)
+        dtb_abs = dtb_override or os.path.join(sysroot, self.dtb)
 
         os.makedirs(os.path.dirname(dest_abs), exist_ok=True)
 
@@ -175,9 +175,14 @@ class FitImage:
         if fit_arch is None:
             raise RuntimeError("Unsupported arch for FitImage()")
 
+        if self.load_address >> 32:
+            address_cells = [self.load_address >> 32, self.load_address & 0xFFFFFFFF]
+        else:
+            address_cells = [self.load_address]
+
         with its.node("/"):
             its.string_prop("description", f"Managarm FIT image for {board}")
-            its.cells_prop("#address-cells", [1], as_hex=False)
+            its.cells_prop("#address-cells", [len(address_cells)], as_hex=False)
 
             with its.node("images"):
                 with its.node(prekernel_name):
@@ -187,8 +192,8 @@ class FitImage:
                     its.string_prop("arch", fit_arch)
                     its.string_prop("os", "linux")  # Claim to be Linux for now.
                     its.string_prop("compression", "none")
-                    its.cells_prop("load", [self.load_address])
-                    its.cells_prop("entry", [self.load_address])
+                    its.cells_prop("load", address_cells)
+                    its.cells_prop("entry", address_cells)
 
                 with its.node("initrd.cpio"):
                     its.string_prop("description", "Managarm initrd")
@@ -252,16 +257,33 @@ profiles["bpi-f3"] = Profile(
     ],
 )
 
+profiles["k3-com260"] = Profile(
+    "k3-com260",
+    arch="riscv64",
+    tftp=[
+        FitImage(
+            "k3-com260.itb",
+            prekernel="usr/managarm/bin/eir-linux.bin",
+            dtb="usr/managarm/devicetree/k3-com260-ifx.dtb",
+            load_address=0x140000000,
+        ),
+    ],
+)
+
 
 def gen_tftp(args):
+    profile = profiles[args.profile]
+    if args.dtb and not any(isinstance(action, FitImage) for action in profile.tftp):
+        raise RuntimeError(f"Profile {profile.name} does not support --dtb")
+
     os.makedirs(args.out, exist_ok=True)
 
-    profile = profiles[args.profile]
     for action in profile.tftp:
         action.execute(
             profile=profile,
             sysroot=args.sysroot,
             out=args.out,
+            dtb_override=args.dtb,
         )
 
 
@@ -287,7 +309,9 @@ def main():
     tftp_parser = sp.add_parser(
         "tftp", help="Generate contents of tftp directory suitable for network boot"
     )
-    tftp_parser  # Suppress unused variable.
+    tftp_parser.add_argument(
+        "--dtb", type=str, help="Use this DTB instead of the one from the sysroot"
+    )
 
     # Run the specified subcommand.
     args = parser.parse_args()
