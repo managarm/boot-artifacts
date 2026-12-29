@@ -175,9 +175,14 @@ class FitImage:
         if fit_arch is None:
             raise RuntimeError("Unsupported arch for FitImage()")
 
+        if self.load_address >> 32:
+            address_cells = [self.load_address >> 32, self.load_address & 0xFFFFFFFF]
+        else:
+            address_cells = [self.load_address]
+
         with its.node("/"):
             its.string_prop("description", f"Managarm FIT image for {board}")
-            its.cells_prop("#address-cells", [1], as_hex=False)
+            its.cells_prop("#address-cells", [len(address_cells)], as_hex=False)
 
             with its.node("images"):
                 with its.node(prekernel_name):
@@ -187,8 +192,8 @@ class FitImage:
                     its.string_prop("arch", fit_arch)
                     its.string_prop("os", "linux")  # Claim to be Linux for now.
                     its.string_prop("compression", "none")
-                    its.cells_prop("load", [self.load_address])
-                    its.cells_prop("entry", [self.load_address])
+                    its.cells_prop("load", address_cells)
+                    its.cells_prop("entry", address_cells)
 
                 with its.node("initrd.cpio"):
                     its.string_prop("description", "Managarm initrd")
