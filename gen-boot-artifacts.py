@@ -257,6 +257,19 @@ profiles["bpi-f3"] = Profile(
     ],
 )
 
+profiles["k3-com260"] = Profile(
+    "k3-com260",
+    arch="riscv64",
+    tftp=[
+        FitImage(
+            "k3-com260.itb",
+            prekernel="usr/managarm/bin/eir-linux.bin",
+            dtb="usr/managarm/devicetree/k3-com260-ifx.dtb",
+            load_address=0x140000000,
+        ),
+    ],
+)
+
 
 def gen_tftp(args):
     profile = profiles[args.profile]
